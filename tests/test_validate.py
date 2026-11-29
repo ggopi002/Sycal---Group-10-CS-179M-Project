@@ -132,7 +132,9 @@ def test_fix_flags_ungrounded_citation_instead_of_failing(tmp_path, sample_file,
 
     assert main(args) == 1  # without --fix a missing quote is still an error
     assert main(args + ["--fix"]) == 0
-    assert "needs review, event 1" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "needs review, event 1" in out
+    assert "nothing to do for these" in out  # so the agent doesn't rewrite a file that passed
     assert json.loads(path.read_text(encoding="utf-8"))[0]["confidence"] == "low"
 
 

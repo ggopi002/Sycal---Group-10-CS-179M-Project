@@ -5,6 +5,9 @@
 # max_tokens caps one reply (litellm sends it to Ollama as num_predict). It must fit the longest
 # legitimate reply, the events.json heredoc (~110 tokens per event, ~30 events), but stops a runaway reply
 # in about a minute instead of letting it hit Ollama's repeat limit after several.
+# keep_alive keeps a local model loaded between runs (Ollama's default is 5 minutes), so queued
+# uploads don't each pay to load it again. num_ctx 8192 instead of 16384 didn't put more of
+# qwen2.5:7b on a 4 GB GPU (11 of 29 layers either way), so it stays at 16384.
 
 qwen-local:
   model_name: ollama_chat/qwen3:4b
@@ -16,6 +19,7 @@ qwen-local:
     num_ctx: 16384
     max_tokens: 4000
     timeout: 180  # seconds per model call; a stalled Ollama fails the run instead of hanging it
+    keep_alive: 30m
     think: false  # qwen3:4b still reasons in its reply text with this off; see qwen25-local
     drop_params: true
 
@@ -30,6 +34,34 @@ qwen25-local:
     num_ctx: 16384
     max_tokens: 4000
     timeout: 180  # seconds per model call; a stalled Ollama fails the run instead of hanging it
+    keep_alive: 30m
+    drop_params: true
+
+# Smaller non-thinking models that fit entirely in a 4 GB GPU (qwen2.5:7b fits 11 of 29 layers).
+qwen25-3b-local:
+  model_name: ollama_chat/qwen2.5:3b-instruct
+  model_class: litellm_textbased
+  cost_tracking: ignore_errors
+  model_kwargs:
+    api_base: http://localhost:11434
+    temperature: 0
+    num_ctx: 16384
+    max_tokens: 4000
+    timeout: 180  # seconds per model call; a stalled Ollama fails the run instead of hanging it
+    keep_alive: 30m
+    drop_params: true
+
+llama32-local:
+  model_name: ollama_chat/llama3.2:3b
+  model_class: litellm_textbased
+  cost_tracking: ignore_errors
+  model_kwargs:
+    api_base: http://localhost:11434
+    temperature: 0
+    num_ctx: 16384
+    max_tokens: 4000
+    timeout: 180  # seconds per model call; a stalled Ollama fails the run instead of hanging it
+    keep_alive: 30m
     drop_params: true
 
 gemma-local:
@@ -42,6 +74,7 @@ gemma-local:
     num_ctx: 16384
     max_tokens: 4000
     timeout: 180  # seconds per model call; a stalled Ollama fails the run instead of hanging it
+    keep_alive: 30m
     drop_params: true
 
 # PLACEHOLDER: confirm the provider/model id and set OPENAI_API_KEY before use.

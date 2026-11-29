@@ -2,8 +2,10 @@
 
 import io
 import json
+from dataclasses import replace
 
 import pytest
+from icalendar import Calendar
 
 from agent import run
 from sycal.schema import EventFile, load_event_file
@@ -109,6 +111,72 @@ def test_old_runs_can_be_deleted(client, tmp_path):
     _upload(client), _upload(client)
     assert "Deleted 2 old run(s)" in client.post("/runs/clear", follow_redirects=True).get_data(as_text=True)
     assert not list(tmp_path.glob("ui-*"))
+
+
+def _upload_many(client, names, follow_redirects=False, **form):
+    files = [(io.BytesIO(b"<p>syllabus</p>"), name) for name in names]
+    data = {"syllabus": files, "term_start": "2026-09-24", "term_end": "2026-12-11"}
+    return client.post("/upload", data=data | form, content_type="multipart/form-data", follow_redirects=follow_redirects)
+
+
+def _jobs(tmp_path):
+    return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(tmp_path.glob("ui-*/job.json"))]
+
+
+def test_four_syllabi_run_one_after_another(client, tmp_path):
+    names = ["cs180.html", "cs150.html", "math9c.pdf", "phys40.htm"]
+    resp = _upload_many(client, names, course="CS 180")
+
+    assert resp.headers["Location"].endswith("/")  # several runs: back to the list, not one results page
+    jobs = _jobs(tmp_path)
+    assert [j["name"] for j in jobs] == names  # in the order chosen
+    assert all(j["status"] == "done" for j in jobs)
+    assert {j["course"] for j in jobs} == {""}  # one course code can't fit four syllabi
+    page = client.get("/").get_data(as_text=True)
+    assert "Reading 4 syllabi" in page and all(n in page for n in names)
+
+
+def test_five_files_or_one_bad_file_start_nothing(client, tmp_path, monkeypatch):
+    assert "at most 4 files" in _upload_many(client, [f"s{i}.html" for i in range(5)], follow_redirects=True).get_data(as_text=True)
+    assert "PDF or HTML files only" in _upload_many(client, ["a.html", "notes.docx"], follow_redirects=True).get_data(as_text=True)
+    monkeypatch.setattr(ui, "MAX_FILE_BYTES", 5)
+    assert "is over" in _upload_many(client, ["a.html", "b.html"], follow_redirects=True).get_data(as_text=True)
+    assert not list(tmp_path.glob("ui-*")) and not (tmp_path / "uploads").exists()
+
+
+def test_syllabi_uploaded_together_download_as_one_calendar(client, tmp_path, monkeypatch, sample_file):
+    def per_course_run_one(syllabus, model_profile, mode, run_id):
+        if syllabus.stem == "phys40":
+            raise RuntimeError("model crashed")  # one of the batch fails: the rest still combine
+        out_dir = tmp_path / run_id / f"{model_profile}-{mode}" / syllabus.stem
+        out_dir.mkdir(parents=True)
+        events = [replace(ev, course=syllabus.stem.upper()) for ev in sample_file.events]
+        write_outputs(EventFile(syllabus.file, syllabus.term_start, syllabus.term_end, events), out_dir)
+        return {"exit_status": "Submitted"}
+
+    monkeypatch.setattr(run, "run_one", per_course_run_one)
+    _upload_many(client, ["cs180.html", "cs150.html", "phys40.html"])
+    jobs = _jobs(tmp_path)
+    assert {j["batch"] for j in jobs} == {jobs[0]["run_id"]}
+
+    page = client.get(f"/runs/{jobs[1]['run_id']}").get_data(as_text=True)
+    assert "Download all 2 as one calendar" in page and "2 of 3 ready" in page
+
+    resp = client.get(f"/batches/{jobs[0]['batch']}/calendar.ics")
+    cal = Calendar.from_ical(resp.data)
+    summaries = [str(e["summary"]) for e in cal.walk("VEVENT")]
+    one = Calendar.from_ical((tmp_path / jobs[0]["run_id"] / f"{ui.MODEL}-full" / "cs180" / "out.ics").read_bytes())
+    assert len(summaries) == 2 * len(one.walk("VEVENT"))  # both courses, nothing merged away
+    assert any(s.endswith("CS180: Finals week") for s in summaries) and any("CS150:" in s for s in summaries)
+    assert len(cal.walk("VCALENDAR")) == 1
+
+
+def test_single_upload_has_no_combined_calendar(client, tmp_path):
+    run_id = _upload(client).headers["Location"].rsplit("/", 1)[1]
+    assert "batch" not in _jobs(tmp_path)[0]
+    assert "as one calendar" not in client.get(f"/runs/{run_id}").get_data(as_text=True)
+    assert client.get(f"/batches/{run_id}/calendar.ics").status_code == 404
+    assert client.get("/batches/..%2fx/calendar.ics").status_code == 404
 
 
 def test_a_run_waits_for_its_turn(client):
