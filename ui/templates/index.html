@@ -90,8 +90,10 @@
     document.getElementById("syllabus").addEventListener("change", (e) => {
       const names = Array.from(e.target.files, (f) => f.name);
       const tooMany = names.length > maxFiles;
-      document.getElementById("file-name").textContent =
-        tooMany ? "Choose at most " + maxFiles + " files" : names.join(", ") || hint;
+      const label = document.getElementById("file-name");
+      label.textContent = tooMany ? "Choose at most " + maxFiles + " files"
+        : names.length > 1 ? names.length + " files: " + names.join(", ") : names[0] || hint;
+      label.title = names.join("\n");  // full list on hover
       document.getElementById("upload-button").disabled = tooMany;
     });
   </script>

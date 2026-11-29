@@ -171,6 +171,21 @@ def test_syllabi_uploaded_together_download_as_one_calendar(client, tmp_path, mo
     assert len(cal.walk("VCALENDAR")) == 1
 
 
+def test_batch_page_shows_every_course_on_one_calendar(client, tmp_path, monkeypatch, sample_file):
+    def per_course_run_one(syllabus, model_profile, mode, run_id):
+        out_dir = tmp_path / run_id / f"{model_profile}-{mode}" / syllabus.stem
+        out_dir.mkdir(parents=True)
+        events = [replace(ev, course=syllabus.stem.upper()) for ev in sample_file.events]
+        write_outputs(EventFile(syllabus.file, syllabus.term_start, syllabus.term_end, events), out_dir)
+        return {"exit_status": "Submitted"}
+
+    monkeypatch.setattr(run, "run_one", per_course_run_one)
+    _upload_many(client, ["cs180.html", "cs150.html"])
+    for job in _jobs(tmp_path):  # either course's page shows both
+        page = client.get(f"/runs/{job['run_id']}").get_data(as_text=True)
+        assert 'chip-course">CS180<' in page and 'chip-course">CS150<' in page
+
+
 def test_single_upload_has_no_combined_calendar(client, tmp_path):
     run_id = _upload(client).headers["Location"].rsplit("/", 1)[1]
     assert "batch" not in _jobs(tmp_path)[0]

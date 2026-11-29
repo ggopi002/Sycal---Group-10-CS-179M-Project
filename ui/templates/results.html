@@ -100,6 +100,7 @@
                         {% if cell.finals %}<span class="finals-label">Finals week</span>{% endif %}
                         {% for ev in cell.events %}
                           <span class="chip type-{{ ev.type }}{{ ' low' if ev.confidence == 'low' }}" title="{{ ev.title }}{% if ev.start %} · {{ ev.start }}{% if ev.end %}–{{ ev.end }}{% endif %}{% endif %}{% if is_estimate(ev) %} · estimated date{% elif ev.confidence == 'low' %} · check this date{% endif %}">
+                            {%- if batch %}<span class="chip-course">{{ ev.course }}</span> {% endif %}
                             {%- if ev.start and ev.type in ("class", "office_hours") %}<b>{{ ev.start }}</b> {% endif %}{{ ev.title -}}
                             {%- if is_estimate(ev) %} <i class="est">estimated</i>{% endif -%}
                           </span>

@@ -318,6 +318,15 @@ def results(run_id: str):
     batch = None
     if job.get("batch") and len(batch_jobs := _batch_jobs(job["batch"])) > 1:  # others may have been deleted
         batch = {"total": len(batch_jobs), "ready": sum(map(_ready, batch_jobs))}
+        # One calendar for the whole upload: lay the other finished courses' days onto this one's
+        # (same term, so the months line up cell for cell; each keeps its own holidays and finals).
+        for other in [j for j in batch_jobs if j["run_id"] != run_id and _ready(j)] if months else []:
+            other_months = _months(load_event_file(_out_dir(other) / "events.json"))
+            for month, other_month in zip(months, other_months):
+                for week, other_week in zip(month["weeks"], other_month["weeks"]):
+                    for cell, other_cell in zip(week, other_week):
+                        cell["events"] = sorted(cell["events"] + other_cell["events"], key=lambda ev: ev.start or "")
+                        cell["off"] = cell["off"] or other_cell["off"]
     return render_template(
         "results.html",
         job=job,
