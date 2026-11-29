@@ -23,6 +23,7 @@ import os
 import re
 import shutil
 import sys
+import time
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -55,7 +56,7 @@ SYLLABI_DIR = REPO / "data" / "syllabi"
 OUTPUTS_DIR = REPO / "outputs"
 LEDGER = OUTPUTS_DIR / "ledger.csv"
 LEDGER_FIELDS = [
-    "timestamp", "run_id", "model", "mode", "syllabus", "exit_status", "steps", "cost_usd",
+    "timestamp", "run_id", "model", "mode", "syllabus", "exit_status", "steps", "seconds", "cost_usd",
     "prompt_tokens", "completion_tokens", "n_events", "n_dropped", "n_ungrounded", "n_low", "validation_errors",
 ]  # fmt: skip
 
@@ -127,6 +128,15 @@ def ledger_total(path: Path | None = None) -> float:
 def append_ledger(row: dict, path: Path | None = None) -> None:
     path = path or LEDGER
     path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists():
+        with open(path, newline="", encoding="utf-8") as f:
+            reader = csv.DictReader(f)
+            old_rows = list(reader) if reader.fieldnames != LEDGER_FIELDS else None
+        if old_rows is not None:  # written before a column was added: rewrite it with the new header
+            with open(path, "w", newline="", encoding="utf-8") as f:
+                writer = csv.DictWriter(f, fieldnames=LEDGER_FIELDS, extrasaction="ignore")
+                writer.writeheader()
+                writer.writerows(old_rows)
     new = not path.exists()
     with open(path, "a", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=LEDGER_FIELDS)
@@ -225,6 +235,7 @@ def meeting_hints(text: str, syllabus: Syllabus) -> str:
 
 def run_one(syllabus: Syllabus, model_profile: str, mode: str, run_id: str, *, model=None) -> dict:
     """Run the agent on one syllabus. `model` overrides the profile (used by tests)."""
+    started = time.monotonic()
     settings, model_cfg = load_settings(model_profile, mode)
     out_dir = OUTPUTS_DIR / run_id / f"{model_profile}-{mode}" / syllabus.stem
     if out_dir.exists():
@@ -276,6 +287,7 @@ def run_one(syllabus: Syllabus, model_profile: str, mode: str, run_id: str, *, m
         "prompt_tokens": prompt_tokens,
         "completion_tokens": completion_tokens,
     } | finalize(out_dir, syllabus)
+    row["seconds"] = round(time.monotonic() - started, 1)  # extract + agent + finalize
     append_ledger(row)
     return row
 

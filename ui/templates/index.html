@@ -14,9 +14,9 @@
 
       <form class="upload" action="{{ url_for('upload') }}" method="post" enctype="multipart/form-data">
         <label class="picker">
-          <input type="file" name="syllabus" id="syllabus" accept=".pdf,.html,.htm" required>
-          <span class="picker-button">Choose file</span>
-          <span class="picker-name" id="file-name">PDF or HTML, up to 10 MB</span>
+          <input type="file" name="syllabus" id="syllabus" accept=".pdf,.html,.htm" multiple required>
+          <span class="picker-button">Choose files</span>
+          <span class="picker-name" id="file-name">Up to {{ max_files }} PDF or HTML files, 10 MB each</span>
         </label>
         <div class="fields">
           <label class="field">
@@ -29,10 +29,10 @@
           </label>
         </div>
         <label class="field">
-          <span>Course <em>(optional, read from the syllabus if blank)</em></span>
+          <span>Course <em>(optional, read from the syllabus if blank or if you upload several)</em></span>
           <input type="text" name="course" placeholder="e.g. CS 180">
         </label>
-        <button type="submit">Upload syllabus</button>
+        <button type="submit" id="upload-button">Upload</button>
       </form>
 
       {% if recent %}
@@ -84,10 +84,17 @@
 
 {% block scripts %}
   <script>
-    // Show the chosen file's name next to the button.
+    // Show the chosen files' names next to the button; the server also enforces the limit.
+    const maxFiles = {{ max_files }};
+    const hint = "Up to " + maxFiles + " PDF or HTML files, 10 MB each";
     document.getElementById("syllabus").addEventListener("change", (e) => {
-      const file = e.target.files[0];
-      document.getElementById("file-name").textContent = file ? file.name : "PDF or HTML, up to 10 MB";
+      const names = Array.from(e.target.files, (f) => f.name);
+      const tooMany = names.length > maxFiles;
+      const label = document.getElementById("file-name");
+      label.textContent = tooMany ? "Choose at most " + maxFiles + " files"
+        : names.length > 1 ? names.length + " files: " + names.join(", ") : names[0] || hint;
+      label.title = names.join("\n");  // full list on hover
+      document.getElementById("upload-button").disabled = tooMany;
     });
   </script>
 {% endblock %}

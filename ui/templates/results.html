@@ -17,6 +17,18 @@
       {% endfor %}
     {% endwith %}
 
+    {% if batch %}
+      <p class="message batch" role="status">
+        Uploaded with {{ batch.total - 1 }} other syllabus{{ "" if batch.total == 2 else "es" }}:
+        {% if batch.ready %}
+          <a href="{{ url_for('batch_calendar', batch=job.batch) }}">Download all {{ batch.ready }} as one calendar (.ics)</a>
+          {% if batch.ready < batch.total %}({{ batch.ready }} of {{ batch.total }} ready; the rest are added once they finish){% endif %}
+        {% else %}
+          one combined calendar will be here once the first finishes.
+        {% endif %}
+      </p>
+    {% endif %}
+
     {% if job.status == "queued" %}
       <div class="card working" role="status">
         <p class="hand">waiting its turn…</p>
@@ -33,7 +45,7 @@
           {% endfor %}
           {% if not progress %}<li class="current">Finding dates…</li>{% endif %}
         </ol>
-        <p class="elapsed">{{ elapsed // 60 }}:{{ "%02d"|format(elapsed % 60) }} so far. A run takes up to about 5 minutes on a local model; this page refreshes by itself.</p>
+        <p class="elapsed">{{ elapsed // 60 }}:{{ "%02d"|format(elapsed % 60) }} so far. A run stops after {{ time_limit // 60 }} minutes at most; this page refreshes by itself.</p>
       </div>
 
     {% elif not events %}
@@ -88,6 +100,7 @@
                         {% if cell.finals %}<span class="finals-label">Finals week</span>{% endif %}
                         {% for ev in cell.events %}
                           <span class="chip type-{{ ev.type }}{{ ' low' if ev.confidence == 'low' }}" title="{{ ev.title }}{% if ev.start %} · {{ ev.start }}{% if ev.end %}–{{ ev.end }}{% endif %}{% endif %}{% if is_estimate(ev) %} · estimated date{% elif ev.confidence == 'low' %} · check this date{% endif %}">
+                            {%- if batch %}<span class="chip-course">{{ ev.course }}</span> {% endif %}
                             {%- if ev.start and ev.type in ("class", "office_hours") %}<b>{{ ev.start }}</b> {% endif %}{{ ev.title -}}
                             {%- if is_estimate(ev) %} <i class="est">estimated</i>{% endif -%}
                           </span>

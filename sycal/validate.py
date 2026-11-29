@@ -580,13 +580,16 @@ def main(argv: list[str] | None = None) -> int:
             Path(args.events).write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     errors = validate_events(events, term_start, term_end, text, strict_citations=not args.fix)
+    # Small models read the auto-fixed lines as errors still to fix and rewrite a passing file,
+    # so say plainly that they're done.
+    done = [f"Already fixed for you ({len(fixed)}), nothing to do for these:"] + fixed if fixed else []
     if errors:
         print(f"FAIL: {len(errors)} error(s)")
-        print("\n".join(errors + fixed))
+        print("\n".join(errors + done))
         return 1
     print(f"OK: {len(events)} event(s), no errors")
-    if fixed:
-        print("\n".join(fixed))
+    if done:
+        print("\n".join(done))
     return 0
 
 

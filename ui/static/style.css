@@ -63,6 +63,7 @@ h1 {
 .upload { display: grid; gap: 12px; max-width: 440px; }
 
 .picker {
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -71,6 +72,7 @@ h1 {
   border: 1.5px solid var(--ink);
   border-radius: 8px;
   cursor: pointer;
+
 }
 .picker input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .picker:focus-within { outline: 3px solid var(--pen); outline-offset: 2px; }
@@ -84,7 +86,8 @@ h1 {
   font-size: 15px;
 }
 .picker:hover .picker-button { border-color: var(--ink); }
-.picker-name { color: var(--pencil); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker-name { flex: 1; min-width: 0; color: var(--pencil); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 
 button {
   justify-self: start;
@@ -320,6 +323,7 @@ button:focus-visible { outline: 3px solid var(--pen); outline-offset: 2px; }
   border: 1.5px solid transparent;
 }
 .chip b { font-weight: 600; }
+.chip-course { font-size: 10px; font-weight: 700; letter-spacing: 0.02em; opacity: 0.75; }
 .chip.type-exam { background: var(--highlighter); font-weight: 600; }
 .chip.type-assignment { color: var(--pen); border-color: var(--pen); font-weight: 600; }
 .chip.type-class, .chip.type-office_hours { color: var(--pencil); background: var(--grid); }

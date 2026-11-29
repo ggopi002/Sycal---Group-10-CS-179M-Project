@@ -71,10 +71,16 @@ class BashEnvironment(LocalEnvironment):
         return output
 
     def _check_retries(self, command: str, output: dict) -> None:
-        """End the run (finalize keeps the good events and flags the rest) when the validator
-        fails with the same errors as last time, or has failed max_failed_checks times."""
+        """End the run when the validator passes, or (finalize keeps the good events and flags the
+        rest) when it fails with the same errors as last time, or has failed max_failed_checks times."""
         text = output.get("output", "")
-        if "sycal.validate" not in command or not text.lstrip().startswith("FAIL:"):
+        if "sycal.validate" not in command:
+            return
+        if text.lstrip().startswith("OK:"):
+            # Submit for the model: qwen2.5 kept rewriting a file that already passed (7 of a
+            # 10-minute run), reading the "auto-fixed" lines as problems still to fix.
+            raise Submitted({"role": "exit", "content": text, "extra": {"exit_status": "Submitted", "submission": ""}})
+        if not text.lstrip().startswith("FAIL:"):
             return
         errors = "\n".join(line for line in text.splitlines() if not line.startswith("auto-fixed"))
         repeated = bool(self.failed_checks) and errors == self.failed_checks[-1]
