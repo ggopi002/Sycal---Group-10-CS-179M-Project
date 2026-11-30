@@ -151,12 +151,16 @@
 
       <section class="card">
         <h2>All events</h2>
+        <p>Not in every section the syllabus lists? Tick the lectures or discussions you don't attend and remove them from your calendar.</p>
+        <form method="post" action="{{ url_for('remove', run_id=job.run_id) }}"
+              onsubmit="return confirm('Remove the ticked events from your calendar?')">
         <div class="table-wrap">
           <table class="events">
-            <thead><tr><th>Date</th><th>Time</th><th>Event</th><th>Repeats</th></tr></thead>
+            <thead><tr><th><span class="visually-hidden">Remove</span></th><th>Date</th><th>Time</th><th>Event</th><th>Repeats</th></tr></thead>
             <tbody>
               {% for item in events %}
                 <tr class="{{ 'low' if item.ev.confidence == 'low' }}">
+                  <td><input type="checkbox" name="remove" value="{{ item.n }}" aria-label="Remove {{ item.ev.title }} on {{ item.ev.date }}"></td>
                   <td class="nowrap">{{ item.ev.date }}</td>
                   <td class="nowrap">{{ item.ev.start or "all day" }}{% if item.ev.end %}–{{ item.ev.end }}{% endif %}</td>
                   <td>
@@ -170,6 +174,8 @@
             </tbody>
           </table>
         </div>
+        <button type="submit" class="remove-events">Remove ticked events</button>
+        </form>
       </section>
     {% endif %}
 
