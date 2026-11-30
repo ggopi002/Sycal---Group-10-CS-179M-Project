@@ -26,7 +26,7 @@ from icalendar import Calendar
 from werkzeug.utils import secure_filename
 
 from agent import run
-from sycal.confirm import confirm_dates
+from sycal.confirm import confirm_dates, remove_events
 from sycal.holidays import holiday_dates, in_finals_week, skipped_holidays
 from sycal.schema import Event, EventFile, load_event_file
 from sycal.to_ics import is_estimate
@@ -383,6 +383,28 @@ def confirm(run_id: str):
         flash(f"Not saved: {e}.", "error")
     else:
         flash(f"Saved {len(dates)} date(s). Your calendar file is updated.", "success")
+    return redirect(url_for("results", run_id=run_id))
+
+
+@app.post("/runs/<run_id>/remove")
+def remove(run_id: str):
+    """Drop the ticked events, e.g. lecture or discussion sections the student isn't in."""
+    job = _load_job(run_id)
+    if job["status"] != "done":
+        abort(409)
+    try:
+        numbers = {int(n) for n in request.form.getlist("remove")}
+    except ValueError:
+        abort(400)
+    if not numbers:
+        flash("Nothing removed: tick the events you don't want first.", "error")
+        return redirect(url_for("results", run_id=run_id))
+    try:
+        remove_events(_out_dir(job), numbers)
+    except ValueError as e:
+        flash(f"Not removed: {e}.", "error")
+    else:
+        flash(f"Removed {len(numbers)} event(s). Your calendar file is updated.", "success")
     return redirect(url_for("results", run_id=run_id))
 
 

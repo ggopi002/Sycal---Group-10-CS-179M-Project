@@ -64,6 +64,20 @@ def test_confirming_a_date_updates_the_calendar(client, tmp_path):
     assert client.get(f"/runs/{run_id}/out.ics").data.startswith(b"BEGIN:VCALENDAR")
 
 
+def test_removing_sections_updates_the_calendar(client, tmp_path):
+    run_id = _upload(client).headers["Location"].rsplit("/", 1)[1]
+    out_dir = tmp_path / run_id / f"{ui.MODEL}-full" / "cs180"
+    before = load_event_file(out_dir / "events.json").events
+    resp = client.post(f"/runs/{run_id}/remove", data={"remove": ["1", "2"]}, follow_redirects=True)
+    assert "Removed 2 event(s)" in resp.get_data(as_text=True)
+    assert load_event_file(out_dir / "events.json").events == before[2:]
+
+    resp = client.post(f"/runs/{run_id}/remove", data={}, follow_redirects=True)
+    assert "Nothing removed" in resp.get_data(as_text=True)
+    resp = client.post(f"/runs/{run_id}/remove", data={"remove": "999"}, follow_redirects=True)
+    assert "Not removed: there is no event 999" in resp.get_data(as_text=True)
+
+
 def test_bad_term_and_bad_run_id_are_rejected(client):
     resp = _upload(client, term_end="2026-09-01")
     assert resp.headers["Location"].endswith("/")

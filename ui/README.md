@@ -10,7 +10,8 @@ it in the background (full mode). The results page then shows:
   no date in the syllabus ("5 in-class quizzes"), so the date shown is the model's guess.
   Change a date, or tick "Date is right", then **Save dates**. The calendar file is rebuilt and
   those events lose their `[VERIFY]` tag (same as `python -m sycal.confirm`).
-- **All events**, in date order
+- **All events**, in date order. Tick lectures or discussion sections the student isn't in and
+  **Remove ticked events** to drop them from the calendar (same as `python -m sycal.confirm --remove`).
 
 Uploads are saved to `outputs/uploads/<run id>/`, results to `outputs/<run id>/` (with a
 `job.json` that the page reads), and each run adds a row to `outputs/ledger.csv`.
